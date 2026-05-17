@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Fleet Dashboard</title>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin:0; padding:0; background-color:#121214; color:#e1e1e6; display:flex; height:100vh; }
+        #sidebar { width:30%; min-width:300px; padding:20px; display:flex; flex-direction:column; gap:20px; border-right:2px solid #202024; box-sizing:border-box; background-color:#16161a; }
+        #map-area { flex-grow:1; height:100%; }
+        .card { background-color:#1d1d22; border-radius:8px; padding:15px; box-shadow:0 4px 10px rgba(0,0,0,0.4); border:1px solid #29292e; }
+        h2, h3 { margin-top:0; color:#fff; }
+        #watchdog { text-align:center; font-weight:bold; padding:15px; border-radius:6px; font-size:1.1em; }
+        .driver-ok { background-color:#1b4d3e; color:#57f287; border:1px solid #237056; }
+        .driver-missing { background-color:#661d1d; color:#ff5555; border:1px solid #8f2929; animation: flash 1s infinite; }
+        #log-table { width:100%; border-collapse:collapse; margin-top:10px; }
+        th, td { padding:12px; text-align:left; border-bottom:1px solid #2d2d34; font-size:0.95em; }
+        th { background-color:#24242b; color:#a0a0b2; }
+        @keyframes flash { 0%, 100% { opacity:1; } 50% { opacity:0.7; } }
+    </style>
+</head>
+<body>
+
+    <div id="sidebar">
+        <div>
+            <h2>Transit Tracking Center</h2>
+            <p style="color:#7a7a85; font-size:0.85em; margin-top:-5px;">Real-Time IoT Fleet Management</p>
+        </div>
+
+        <div id="watchdog" class="driver-ok">DRIVER PRESENT</div>
+
+        <div class="card" style="flex-grow:1; display:flex; flex-direction:column; overflow:hidden;">
+            <h3>On-Board Attendance Logs</h3>
+            <div style="flex-grow:1; overflow-y:auto;">
+                <table id="log-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID / Name</th>
+                            <th>Timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="attendance-body">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="map-area" id="map"></div>
+
+    <script>
+        // Connect automatically to our backend relative hosting address
+        const socket = io();
+
+        // Target coordinates initialized around Sri Lanka Colombo/Malabe region
+        const map = L.map('map-area').setView([6.9271, 79.8612], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // Standard tracked asset map marker pin placement
+        let vanMarker = L.marker([6.9271, 79.8612]).addTo(map).bindPopup("<b>School Bus Van</b>").openPopup();
+
+        // Process Incoming Telemetry
+        socket.on('ui_map_update', function(data) {
+            vanMarker.setLatLng([data.lat, data.lon]);
+            map.panTo([data.lat, data.lon]);
+        });
+
+        socket.on('ui_attendance_update', function(data) {
+            const tableBody = document.getElementById('attendance-body');
+            const rowHTML = `<tr><td><b>${data.name}</b></td><td>${data.time}</td></tr>`;
+            tableBody.insertAdjacentHTML('afterbegin', rowHTML);
+        });
+
+        socket.on('ui_watchdog_update', function(data) {
+            const statusBox = document.getElementById('watchdog');
+            if (data.countdown === "SAFE") {
+                statusBox.className = "driver-ok";
+                statusBox.innerText = "DRIVER PRESENT";
+            } else {
+                statusBox.className = "driver-missing";
+                statusBox.innerText = `EMERGENCY: DRIVER ABSENT (${data.countdown}s)`;
+            }
+        });
+    </script>
+</body>
+</html>
