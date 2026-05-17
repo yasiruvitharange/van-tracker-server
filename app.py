@@ -1,9 +1,14 @@
+# CRITICAL: These two lines must be at the absolute top of the file!
+# They convert standard python blocking actions into cooperative cloud greenlets.
+import eventlet
+eventlet.monkey_patch()
+
 import os
 from flask import Flask, render_template
 from flask_socketio import SocketIO, emit
 
 app = Flask(__name__)
-# Allow cross-origin connection so your Pi can stream data securely from any cellular IP
+# Enable explicit websocket parameters for reverse proxy routing architectures
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
 
 @app.route('/')
@@ -23,6 +28,6 @@ def handle_watchdog(data):
     emit('ui_watchdog_update', data, broadcast=True)
 
 if __name__ == '__main__':
-    # Cloud environments inject their preferred port via environment variables
-    port = int(os.environ.get('PORT', 5000))
+    # Hugging Face defaults internally to port 7860
+    port = int(os.environ.get('PORT', 7860))
     socketio.run(app, host='0.0.0.0', port=port, debug=False)
